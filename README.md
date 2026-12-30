@@ -1,6 +1,6 @@
 # Hermes Agent IoT en Android 32 bits (`armeabi-v7a` / Termux)
 
-[docs/demo-moto-g5-plus.png]
+<img src="docs/demo-moto-g5-plus.png" alt="Hermes Agent IoT running natively on Moto G5 Plus (Android 8.1 ARMv7)" width="100%" />
 
 Guía verificada e instalador reproducible para correr **`hermes-agent-iot 0.21.0.post1`** de forma nativa en un **Motorola Moto G5 Plus (`potter`, Android 8.1 Oreo stock, 32 bits)** usando Termux y Python 3.13 en paralelo (sin tocar el Python 3.14 del sistema).
 
