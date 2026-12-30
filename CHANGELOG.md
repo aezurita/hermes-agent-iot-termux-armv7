@@ -2,6 +2,14 @@
 
 Todos los cambios relevantes de este repositorio se documentan en este archivo.
 
+## [0.2.0] - 2026-12-30
+
+### Corregido (gran hallazgo en Android 32 bits / Python 3.13)
+- **Resueltos TODOS los `Segmentation fault`** (`cryptography.exceptions`, `firecrawl-anydoc` y el **chat interactivo `hermes`**).
+  - **Causa raíz exacta:** en Termux con Python `3.14` como default, `libpython3.so` pertenece a Python `3.14` (`Dec 19`, `2692` bytes) mientras el `venv` corre Python `3.13` (`Oct 30`, `libpython3.13.so`). Los dos wheels `abi3` (`_rust.abi3.so` de `cryptography` y `_anydoc.abi3.so` de `firecrawl-anydoc`) enlazaban a `libpython3.so` y chocaban al cargarse en Python `3.13` (lo que crasheaba el hilo `_warm` de `model_switch.py` en la TUI interactiva).
+  - **Solución:** `pkg install patchelf` y `patchelf --replace-needed libpython3.so libpython3.13.so` en ambos `.so` (incorporado automáticamente en `install_hermes_armv7_termux.sh`).
+- **Verificado en vivo:** `CRYPTO_AND_ANYDOC_OK` y sesión de chat interactivo `hermes` completamente operativa en el Moto G5 Plus.
+
 ## \[0.1.0\] - 2026-12-30
 
 ### Logrado

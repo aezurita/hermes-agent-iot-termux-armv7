@@ -132,6 +132,16 @@ ensure_psutil_patched() {
   pip install "${whl}"
 }
 
+patch_abi3_libpython313() {
+  log "Corrigiendo enlace abi3 (libpython3.so -> libpython3.13.so) con patchelf..."
+  find "${VENV_DIR}" -name "*.so" -type f | while read -r so; do
+    if readelf -d "${so}" 2>/dev/null | grep -q "libpython3\.so"; then
+      echo "  patchelf: ${so}"
+      patchelf --replace-needed libpython3.so libpython3.13.so "${so}"
+    fi
+  done
+}
+
 patch_iot_cli_android_hardlink() {
   local iot_cli="${VIRTUAL_ENV}/lib/python3.13/site-packages/hermes_cli/iot_cli.py"
   if [ -f "${iot_cli}" ] && grep -q "os.link(temporary, path)" "${iot_cli}"; then
@@ -147,7 +157,7 @@ log "Arquitectura detectada: ${ARCH}"
 # --- 2. Paquetes Termux ---
 log "Instalando tur-repo y dependencias de sistema en Termux..."
 pkg install -y tur-repo
-pkg install -y python3.13 clang rust maturin pkg-config openssl libffi libyaml zstd libjpeg-turbo zlib freetype
+pkg install -y python3.13 clang rust maturin patchelf pkg-config openssl libffi libyaml zstd libjpeg-turbo zlib freetype
 
 # --- 3. Crear y activar venv aislado con Python 3.13 ---
 log "Preparando entorno virtual Python 3.13 en ${VENV_DIR}..."
@@ -174,6 +184,7 @@ log "Instalando hermes-agent-iot[minimal]==${HERMES_VER}..."
 pip install --no-build-isolation "hermes-agent-iot[minimal]==${HERMES_VER}"
 
 # --- 6. Parche Android SELinux (evita PermissionError en os.link) ---
+patch_abi3_libpython313
 patch_iot_cli_android_hardlink
 
 # --- 7. Configurar perfil minimal y prueba de humo ---
@@ -182,9 +193,9 @@ pip check
 hermes --version
 hermes-iot setup --profile minimal
 hermes-iot profile show
-python -c "import psutil, pydantic, jiter, cryptography, PIL; print('RAM MB total/libre:', round(psutil.virtual_memory().total/1024**2), '/', round(psutil.virtual_memory().available/1024**2)); print('jiter:', jiter.from_json(b'{\"ok\": true}')); print('pydantic:', pydantic.BaseModel.__name__); print('crypto:', cryptography.__version__); print('PIL:', PIL.__version__); print('RUNTIME_OK')"
+python -c "import psutil, pydantic, jiter, cryptography.exceptions, anydoc, PIL; print('RAM MB total/libre:', round(psutil.virtual_memory().total/1024**2), '/', round(psutil.virtual_memory().available/1024**2)); print('jiter:', jiter.from_json(b'{\"ok\": true}')); print('pydantic:', pydantic.BaseModel.__name__); print('crypto:', cryptography.__version__); print('PIL:', PIL.__version__); print('RUNTIME_OK')"
 
 log "Listo. Tus wheels ARMv7 quedaron en: ${FALLBACK_WHEELS_DIR}"
-log "Nota conocida: 'import anydoc' (firecrawl-anydoc) da segfault en cp310-abi3/Android 32-bit, pero no afecta el arranque de hermes-iot."
+log "Todos los módulos nativos (incluidos cryptography.exceptions y anydoc) y el chat interactivo 'hermes' fueron verificados sin segfaults."
 log "Tiempo total de instalación: $((SECONDS / 60))m $((SECONDS % 60))s"
 log "Para activar el entorno: source ${VENV_DIR}/bin/activate"

@@ -8,7 +8,7 @@ Guía verificada e instalador reproducible para correr **`hermes-agent-iot 0.21.
 > - `hermes-iot setup --profile minimal` → `config.yaml` creado desde `config.pi2-core.yaml`
 > - `Python` → `3.13.18` (aislado en `~/.venvs/hermes-iot`)
 > - `OpenAI SDK` → `2.24.0`
-> - Imports nativos en ejecución (`psutil` RAM, `pydantic`, `jiter`, `cryptography`, `PIL`) → **`RUNTIME_OK`**
+> - Imports nativos en ejecución (`psutil` RAM, `pydantic`, `jiter`, `cryptography.exceptions`, `anydoc`, `PIL`) → **`RUNTIME_OK`** (0 *segfaults*)
 > - Proveedor LLM conectado vía `hermes model` → **Google AI Studio (API nativa de Gemini, `gemini-3.5-flash-lite`)**
 > - *Tool calling* real en terminal (`hermes -z`) → ejecutó `free -h` y resumió las últimas 5 líneas de un log JSONL local
 
@@ -22,6 +22,7 @@ El repositorio oficial [`matttest0080-prog/hermes-agent-iot`](https://github.com
 4. El paquete `maturin` de Termux trae el binario nativo (`/usr/bin/maturin`) pero no el wrapper Python que `pip` busca con `--no-build-isolation`.
 5. `psutil==7.2.2` aborta en Python 3.13 porque `sys.platform` pasó de `'linux'` a `'android'`.
 6. `hermes_cli/iot_cli.py` usa `os.link(temporary, path)`, bloqueado por SELinux en Android 8.1 (`PermissionError: [Errno 13]`).
+7. En Termux con Python 3.14 como default, `libpython3.so` apunta a `3.14`. Los wheels `abi3` (`cryptography` y `firecrawl-anydoc`) enlazan a `libpython3.so` y dan `Segmentation fault` al cargarse dentro de Python 3.13 (incluido el modo interactivo `hermes`). Se soluciona en 1 segundo con `patchelf --replace-needed libpython3.so libpython3.13.so`.
 
 ## Hardware y entorno verificado
 
@@ -73,10 +74,11 @@ pkg install -y git && git clone https://github.com/aezurita/hermes-agent-iot-ter
 | 7 | `psutil`: `platform android is not supported` | En Python 3.13 `sys.platform == "android"` | Parche de 1 línea en `psutil/_common.py`: `LINUX = sys.platform.startswith("linux") or sys.platform == "android"` |
 | 8 | `Pillow`: `No module named 'pybind11'` | Falta `pybind11` en el `venv` | `pkg install libjpeg-turbo zlib freetype` + `pip install pybind11` |
 | 9 | `hermes-iot setup`: `PermissionError` en `os.link` | Android SELinux bloquea *hardlinks* (`os.link`) | Parche de 1 línea en `hermes_cli/iot_cli.py`: `os.link(temporary, path)` → `os.replace(temporary, path)` |
+| 10 | `Segmentation fault` en `anydoc`, `cryptography.exceptions` y chat interactivo `hermes` | En Termux, `libpython3.so` pertenece a Python `3.14`; los wheels `abi3` la cargaban dentro de Python `3.13` | `pkg install patchelf` y `patchelf --replace-needed libpython3.so libpython3.13.so` sobre `anydoc/_anydoc.abi3.so` y `cryptography/hazmat/bindings/_rust.abi3.so` |
 
 ## Limitaciones conocidas en Android 8.1 (probadas en vivo)
 
-- **`firecrawl-anydoc` (`import anydoc`):** el wheel compilado como `cp310-abi3` tira `Segmentation fault (exit 139)` al importarse en Python 3.13 / Android 32 bits. **No impide** correr `hermes --version`, `hermes-iot setup --profile minimal` ni `hermes-iot profile show` porque no se importa al arranque.
+- **`firecrawl-anydoc` (`import anydoc`) y `cryptography.exceptions` (resuelto en `v0.2.0`):** originalmente daban `Segmentation fault` porque sus `.so` (`abi3`) enlazaban a `libpython3.so` (que en Termux apunta a Python 3.14). El parche `patchelf --replace-needed libpython3.so libpython3.13.so` **resolvió ambos crashes y dejó funcionando el chat interactivo `hermes`**.
 - **`psutil.cpu_percent()`:** Android 8.1 bloquea la lectura de `/proc/stat` (`PermissionError: [Errno 13]`). `psutil.virtual_memory()` sí funciona y devuelve la RAM real (`2857 MB` total / `1349 MB` libres).
 
 ## Tiempos reales de compilación en Moto G5 Plus
