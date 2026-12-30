@@ -1,0 +1,20 @@
+# Secrets & API keys
+.env
+*.env
+*.key
+*.pem
+config.json
+secrets.*
+credentials.*
+
+# Compiled binaries (publish in GitHub Releases, not Git history)
+wheels/*.whl
+*.whl
+
+# Runtime logs & local state
+*.log
+*.jsonl
+__pycache__/
+*.py[cod]
+.venv/
+tmp_build/
